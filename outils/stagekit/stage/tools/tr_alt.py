@@ -70,7 +70,11 @@ for _, mn, ol in models:
 # triangles trop près de la caméra (centre z > ZMAX) retirés
 _CE = float(os.environ.get('TR_CIEL_ECH', '1'))
 _ZMAX = float(os.environ.get('TR_ZMAX', '1e9'))
-for _, o in garde:
+_LOIN = set(x for x in os.environ.get('TR_LOIN', '').split(',') if x)      # modèles lointains (ville, nuages, ciel)
+_LE = float(os.environ.get('TR_LOIN_ECH', '1'))
+for _mn, o in garde:
+    if _mn in _LOIN and _LE != 1:
+        o['pos'] = o['pos'] * _LE
     if _CE != 1 and '_Sky' in o['name']:
         o['pos'] = o['pos'] * _CE
         print('ciel réduit x%.2f :' % _CE, o['name'])
@@ -477,7 +481,7 @@ for k_, ch in enumerate(chaines):
     # rebords de Brawl : drapeau 0x2000 = rebord à gauche du segment (début), 0x4000 = à droite (fin)
     for li, j in enumerate(ch):
         for bit, cote, ang, p_ in ((0x2000, 'hang_l', -1.0, segs[j][0]), (0x4000, 'hang_r', 1.0, segs[j][1])):
-            if segs[j][3] & bit and not c['col_flags']['drop_through']:
+            if segs[j][3] & bit and not c['col_flags']['drop_through'] and os.environ.get('TR_REBORDS', '1') == '1':
                 c['materials'][li]['line_flags'][cote] = True
                 en = copy.deepcopy(sol0['entry'])
                 n_ = len([x for cc in cols for x in cc['cliffs']]) + len(c['cliffs'])
