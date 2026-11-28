@@ -392,6 +392,10 @@ if os.environ.get('TR_SCENE'):
         im = TEX[t].convert('RGBA')
         if genre(t) in ('o', 'add'):
             im.putalpha(255)
+        elif SUR and t in ADD:
+            _q = np.asarray(im).astype(np.float32)
+            _q[:, :, 3] = np.clip(_q[:, :, :3].max(axis=2) * 3.0, 0, 255)
+            im = Image.fromarray(_q.astype(np.uint8), 'RGBA')
         im.save(os.path.join(SC, 'tex', tname(t) + '.png'))
     json.dump(scene, open(os.path.join(SC, 'scene.json'), 'w'))
     print('scène', len(scene), 'objets')
