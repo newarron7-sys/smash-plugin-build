@@ -44,6 +44,8 @@ jobs:
           dirname "$(find /tmp/ref/319081 -path "*stage/wiifit/normal/model/stc_floor_set/model.numdlb" | head -1)" > /tmp/refdos.txt; cat /tmp/refdos.txt
           find /tmp/ref/482979 -path "*stage/wiifit/normal/model/dys_trainer_set/model.numdlb" | head -1 > /tmp/vide.txt; cat /tmp/vide.txt
           dirname "$(find /tmp/ref/476217 -path "*stage/wiifit/normal/model/dyr_board01_hmdl_set/model.numshb" | head -1)" > /tmp/plateau.txt; cat /tmp/plateau.txt
+          python3 -u outils/stagekit/stage/tools/gb_fetch.py mod 387162 /tmp/sv > /dev/null 2>&1
+          echo "$(find /tmp/sv/387162 -type d -path "*stage/animal_village" | head -1)/normal/model" > /tmp/cuitref.txt; cat /tmp/cuitref.txt
           mkdir -p /tmp/hdr && cd /tmp/hdr
           curl -sSL -o hdr.zip https://github.com/HDR-Development/HewDraw-Remix/releases/download/v0.50.10/hdr-switch.zip
           curl -sSL -o sp.zip https://github.com/HDR-Development/hdr-prereleases/releases/download/v0.50.10/switch-package.zip
@@ -73,7 +75,7 @@ jobs:
           export TR_UI_FOURNIS=$(ls /tmp/refui | sed -E 's/stage_([0-9])_.*/\1/' | grep -v '^0$' | sort -u | paste -sd,); echo "UI fournies : $TR_UI_FOURNIS"
           export TR_CACHES=dys_balancer_set,dys_trainer_far_set,dys_trainer_set,dys_trainerm_far_set,dys_trainerm_set,exercisebike_set,stc_cover_set,stc_eff_set,stc_machine_set,stc_room_set,stc_wall_set
           M="/tmp/out/mod/(Stage) Blueprints Unreal (Wii Fit R)"; mkdir -p "$M"
-          export TR_FORME=normal_s02 TR_PFX=bp_ TR_MODELES='Blueprints,City,Clouds 1' TR_SUR=1 TR_LOIN='City,Clouds 1' TR_LOIN_ECH=0.3 TR_REBORDS=0 TR_SANS_TEX=TShadow1,frea01 TR_SANS_OBJ=Windows TR_ZMAX="${BP_ZMAX:-1e9}"
+          export TR_FORME=normal_s02 TR_PFX=bp_ TR_MODELES='Blueprints,City,Clouds 1' TR_SUR=1 TR_LOIN='City,Clouds 1' TR_LOIN_ECH=0.3 TR_REBORDS=0 TR_SANS_TEX=TShadow1,frea01 TR_SANS_OBJ=Windows TR_CUIT_REF="$(cat /tmp/cuitref.txt)" TR_ZMAX="${BP_ZMAX:-1e9}"
           export TR_CAMERA='-520,550,300,-60' TR_BLAST='-660,690,460,-250' TR_SPAWNS='-60,20,-100,60'
           TR_SCENE=/tmp/rendu TR_COLL_PNG=/tmp/out/collisions.png python3 -u outils/stagekit/stage/tools/tr_alt.py /tmp/out/travail/tr.pac /tmp/liste_tr.txt "$(cat /tmp/ys.txt)" "$(cat /tmp/neon.txt)" "$(cat /tmp/lvd.txt)" "$M" 2>&1 | tee /tmp/out/construction.txt | tail -5 | cut -c1-80
       - name: Apercus (image + animation des lignes)

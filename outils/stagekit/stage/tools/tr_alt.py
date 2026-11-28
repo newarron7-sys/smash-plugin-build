@@ -185,17 +185,47 @@ D = os.path.join(ST, 'model', DOS)
 os.makedirs(D, exist_ok=True)
 objs, labs, entries = [], [], []
 scene = []
+# carte d'ombres de Brawl (BakeMap, 2e UV) : matériau du jeu Texture0 (couleur) + Texture9 (éclairage cuit, bake1), modèle
+# pris dans une réf de Smashville (387162) comme Unreal Smashville v6 (validé en jeu)
+GAB_CUIT, ATTR_CUIT = None, None
+if os.environ.get('TR_CUIT_REF') and 'BakeMap' in TEX:
+    _RM = os.environ['TR_CUIT_REF']
+    for dg in sorted(os.listdir(_RM), key=lambda d_: d_ != 'stc_bg_set'):
+        try:
+            _rm = S.matl_data.read_matl(os.path.join(_RM, dg, 'model.numatb'))
+            _dl = S.modl_data.read_modl(os.path.join(_RM, dg, 'model.numdlb'))
+            _sh = A.read_mesh(os.path.join(_RM, dg, 'model.numshb'))
+        except Exception:  # noqa: BLE001
+            continue
+        _obj = {(o_.name, o_.subindex): o_ for o_ in _sh.objects}
+        for e_ in _rm.entries:
+            if not (e_.shader_label == 'SFX_PBS_0000000000088280_opaque' and
+                    sorted(t_.param_id.name for t_ in e_.textures) == ['Texture0', 'Texture9']):
+                continue
+            us_ = [(en.mesh_object_name, en.mesh_object_subindex) for en in _dl.entries if en.material_label == e_.material_label]
+            o_ = next((_obj[k_] for k_ in us_ if k_ in _obj), None)
+            if o_ is not None:
+                GAB_CUIT = e_
+                ATTR_CUIT = ([x.name for x in o_.texture_coordinates], [x.name for x in o_.color_sets])
+                break
+        if GAB_CUIT is not None:
+            break
+    print('matériau à carte d\'ombres :', GAB_CUIT.material_label if GAB_CUIT else None, ATTR_CUIT)
+n_cuit = 0
 for k, (t, ol) in enumerate(sorted(par_tex.items())):
     g = genre(t)
+    cuit = GAB_CUIT is not None and g == 'o' and all(o.get('uv1') is not None and 'BakeMap' in o.get('texs', []) for o in ol)
+    uv1 = np.concatenate([(o['uv1'][:, [0, 2, 1]] if o.get('uv1') is not None else np.zeros(o['pos'].shape[:2] + (2,)))
+                          for o in ol]).reshape(-1, 2)
     pos = np.concatenate([o['pos'][:, [0, 2, 1]] for o in ol]).reshape(-1, 3).astype(np.float64)
     nrm = np.concatenate([o['nrm'][:, [0, 2, 1]] for o in ol]).reshape(-1, 3)
     uv = np.concatenate([(o['uv'][:, [0, 2, 1]] if o['uv'] is not None else np.zeros(o['pos'].shape[:2] + (2,)))
                          for o in ol]).reshape(-1, 2)
-    key = np.round(np.c_[pos, nrm * 100, uv * 4096], 3)
+    key = np.round(np.c_[pos, nrm * 100, uv * 4096, uv1 * 4096], 3)
     uk, inv = np.unique(key, axis=0, return_inverse=True)
     first = np.zeros(len(uk), dtype=np.int64)
     first[inv.ravel()[::-1]] = np.arange(len(inv.ravel()))[::-1]
-    pos, nrm, uv = pos[first], nrm[first], uv[first]
+    pos, nrm, uv, uv1 = pos[first], nrm[first], uv[first], uv1[first]
     pos[:, 1] -= Y0
     pos *= ECH
     nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-6)
@@ -212,7 +242,23 @@ for k, (t, ol) in enumerate(sorted(par_tex.items())):
     mo.tangents = [attr('Tangent0', tg)]
     mo.vertex_indices = idx      # v4 : oublié avant -> maillages sans triangles = plantage au chargement (cross2+0x388a0cc)
     lab = PFX + t
-    if g == 'l' and M3 is not None:
+    if cuit:
+        mo.texture_coordinates = [attr(n_, uv1 if n_ == 'bake1' else uv) for n_ in ATTR_CUIT[0]]
+        mo.color_sets = [attr(n_, np.full((nv, 4), 0.502)) for n_ in ATTR_CUIT[1]]
+        e = next(x for x in S.matl_data.read_matl(os.path.join(_RM, dg, 'model.numatb')).entries
+                 if x.material_label == GAB_CUIT.material_label)
+        e.material_label = lab
+        for x in e.textures:
+            if x.param_id.name == 'Texture0':
+                x.data = tname(t)
+            elif x.param_id.name == 'Texture9':
+                x.data = tname('BakeMap')
+        for x in e.rasterizer_states:
+            d_ = x.data
+            d_.cull_mode = S.matl_data.CullMode.Disabled
+            x.data = d_
+        n_cuit += 1
+    elif g == 'l' and M3 is not None:
         # mêmes attributs que les maillages de Neonfield (cot_sbf.py)
         mo.texture_coordinates = [attr('map1', uv), attr('uvSet', np.zeros((nv, 2))), attr('uvSet1', np.zeros((nv, 2)))]
         mo.color_sets = [attr('colorSet1', np.full((nv, 4), 0.502))]
@@ -279,9 +325,26 @@ for k, (t, ol) in enumerate(sorted(par_tex.items())):
         p[:, :, 1] -= Y0
         p *= ECH
         u = o['uv'][:, [0, 2, 1]] if o['uv'] is not None else np.zeros(p.shape[:2] + (2,))
-        scene.append({'p': np.round(p.reshape(-1), 4).tolist(), 'uv': np.round(u.reshape(-1), 5).tolist(),
-                      't': tname(t), 'a': g == 'a', 'add': g == 'add', 'l': g == 'l'})
+        el_ = {'p': np.round(p.reshape(-1), 4).tolist(), 'uv': np.round(u.reshape(-1), 5).tolist(),
+               't': tname(t), 'a': g == 'a', 'add': g == 'add', 'l': g == 'l'}
+        if cuit:
+            el_['b'] = 'bake'
+            el_['u1'] = np.round(o['uv1'][:, [0, 2, 1]].reshape(-1), 5).tolist()
+        scene.append(el_)
 
+if n_cuit:
+    _bk = np.asarray(TEX['BakeMap'].convert('RGBA')).astype(np.float32)
+    _bk[:, :, :3] = np.clip(_bk[:, :, :3] * float(os.environ.get('TR_BAKE_K', '1.0')), 0, 255)
+    _bk[:, :, 3] = 255
+    png = os.path.join(OUT, '_tmp.png')
+    Image.fromarray(_bk.astype(np.uint8), 'RGBA').save(png)
+    subprocess.run(['ultimate_tex_cli', png, os.path.join(D, tname('BakeMap') + '.nutexb'), '--format', 'BC7RgbaUnormSrgb'],
+                   check=True, capture_output=True)
+    os.remove(png)
+    if os.environ.get('TR_SCENE'):
+        os.makedirs(os.path.join(os.environ['TR_SCENE'], 'tex'), exist_ok=True)
+        Image.fromarray(_bk.astype(np.uint8), 'RGBA').save(os.path.join(os.environ['TR_SCENE'], 'tex', 'bake.png'))
+    print('carte d\'ombres :', n_cuit, 'matériaux,', TEX['BakeMap'].size)
 CONT = REF_DOS or YS
 BOXED = os.environ.get('TR_BOXED', '')     # v6 salle d'entraînement : méthode du mod « Training Stage: Boxed » (462054)
 
