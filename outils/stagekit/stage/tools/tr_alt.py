@@ -60,7 +60,8 @@ for _, mn, ol in models:
         print('ignore (modèle)', mn)
         continue
     for o in ol:
-        if not o['tex'] or o['tex'] not in TEX or o['tex'] in SANS_TEX:
+        if not o['tex'] or o['tex'] not in TEX or o['tex'] in SANS_TEX or \
+                o['name'] in set(os.environ.get('TR_SANS_OBJ', '').split(',')):
             print('ignore', mn, o['name'], o['tex'])
             continue
         garde.append((mn, o))
