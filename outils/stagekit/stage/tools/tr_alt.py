@@ -337,6 +337,17 @@ for k, (t, ol) in enumerate(sorted(par_tex.items())):
 if n_cuit:
     _bk = np.asarray(TEX['BakeMap'].convert('RGBA')).astype(np.float32)
     _bk[:, :, :3] = np.clip(_bk[:, :, :3] * float(os.environ.get('TR_BAKE_K', '1.0')), 0, 255)
+    if os.environ.get('TR_BAKE_MED'):
+        # cartes d'ombres du jeu bien plus sombres (médiane ~35, p90 ~55 sur Smashville) que celle de Brawl (médiane ~74,
+        # taches de soleil à 252) : le shader les éclaircit -> luminance ramenée à la médiane du jeu, contraste adouci
+        _M = float(os.environ['TR_BAKE_MED'])
+        _g = float(os.environ.get('TR_BAKE_GAMMA', '0.65'))
+        _lum = _bk[:, :, :3].mean(2)
+        _med = float(np.median(_lum))
+        _cible = _M * np.power(np.maximum(_lum, 1.0) / _med, _g)
+        _bk[:, :, :3] = np.clip(_bk[:, :, :3] * (_cible / np.maximum(_lum, 1.0))[:, :, None], 0, 255)
+        print('carte d\'ombres ramenée : médiane %.1f -> %.1f, p90 -> %.1f' % (_med, float(np.median(_bk[:, :, :3].mean(2))),
+              float(np.percentile(_bk[:, :, :3].mean(2), 90))))
     _bk[:, :, 3] = 255
     png = os.path.join(OUT, '_tmp.png')
     Image.fromarray(_bk.astype(np.uint8), 'RGBA').save(png)
