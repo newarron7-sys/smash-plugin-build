@@ -484,6 +484,11 @@ if BLOCS:
     _ymin = min(p_[1] for p_ in PTS)
     PTS = [(p_[0], BAS) + tuple(p_[2:]) if abs(p_[1] - _ymin) < 0.01 else tuple(p_) for p_ in PTS]
     print('collisions : bas du bloc %.1f -> %.1f (mur à droite)' % (_ymin, BAS))
+if os.environ.get('TR_CLIP'):
+    # collisions coupées à la zone utile (Tracen : sol ±500 et murs ±500 de haut, bien au-delà des zones de K.O.)
+    _x0, _x1, _y0, _y1 = [float(v) for v in os.environ['TR_CLIP'].split(',')]
+    PTS = [(min(max(p_[0], _x0), _x1), min(max(p_[1], _y0), _y1)) + tuple(p_[2:]) for p_ in PTS]
+    print('collisions coupées à x %.0f..%.0f, y %.0f..%.0f' % (_x0, _x1, _y0, _y1))
 segs = [(PTS[a], PTS[b], ty, fl) for a, b, ty, fl in PLS]
 
 
