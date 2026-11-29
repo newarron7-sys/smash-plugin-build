@@ -1,0 +1,49 @@
+name: Musique (lopus Namco + nus3audio, chiffre)
+on:
+  push:
+    branches: [ main ]
+    paths: [ 'donnees/bgm.flac.enc', 'outils/bgm.txt' ]
+permissions:
+  contents: write
+jobs:
+  bgm:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dechiffrer et decoder (FLAC -> WAV)
+        shell: bash
+        env:
+          CLE: ${{ secrets.CLE }}
+        run: |
+          printf '%s' "$CLE" > "$RUNNER_TEMP/k"
+          mkdir -p "$RUNNER_TEMP/w" "$RUNNER_TEMP/out"
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass file:"$RUNNER_TEMP/k" -in donnees/bgm.flac.enc -out "$RUNNER_TEMP/w/in.flac"
+          python -m pip install -q soundfile numpy
+          python -c "import soundfile as sf,sys; d,r=sf.read(sys.argv[1],dtype='int16'); sf.write(sys.argv[2],d,r,subtype='PCM_16'); print('echantillons',len(d),'frequence',r)" "$RUNNER_TEMP/w/in.flac" "$RUNNER_TEMP/w/in.wav"
+      - name: Encoder (VGAudio, Opus Namco, boucle)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "VGAudioCli.zip"
+          Invoke-WebRequest "https://github.com/Thealexbarney/VGAudio/releases/download/v2.2.1/VGAudioCli.zip" -OutFile $zip
+          $vg = Join-Path $env:RUNNER_TEMP "VGAudio"
+          Expand-Archive -Path $zip -DestinationPath $vg -Force
+          $vgexe = (Get-ChildItem -Path $vg -Filter "VGAudioCli.exe" -Recurse | Select-Object -First 1).FullName
+          $cfg = Get-Content outils/bgm.txt
+          $nom = $cfg[0].Trim(); $boucle = $cfg[1].Trim()
+          $w = "$env:RUNNER_TEMP\w"
+          & $vgexe -i "$w\in.wav" -o "$w\out.lopus" --opusheader Namco -l $boucle --bitrate 128000 2>&1 | Select-Object -Last 5
+          if (-not (Test-Path "$w\out.lopus")) { & $vgexe -i "$w\in.wav" -o "$w\out.lopus" --opusheader Namco -l $boucle 2>&1 | Select-Object -Last 5 }
+          if (-not (Test-Path "$w\out.lopus")) { & $vgexe --help 2>&1 | Select-Object -First 60; exit 1 }
+          Write-Host "lopus : $((Get-Item "$w\out.lopus").Length) octets"
+          python -c "import sys; sys.path.insert(0,'outils'); import nus3; d=open(sys.argv[1],'rb').read(); print('entete', d[:8].hex()); nus3.write(sys.argv[2], [(0, sys.argv[3], d)]); print([t[:3] for t in nus3.read(sys.argv[2])])" "$w\out.lopus" "$env:RUNNER_TEMP\out\$nom.nus3audio" $nom
+      - name: Chiffrer et publier (branche bgm)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/pub"
+          cd "$RUNNER_TEMP/out" && tar czf ../bgm.tgz . && cd -
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:"$RUNNER_TEMP/k" -in "$RUNNER_TEMP/bgm.tgz" -out "$RUNNER_TEMP/pub/bgm.tgz.enc"
+          rm -f "$RUNNER_TEMP/k"
+          cd "$RUNNER_TEMP/pub" && git init -q -b bgm && git config user.name gha && git config user.email gha@users.noreply.github.com
+          git add -A && git commit -q -m "musique chiffree"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" bgm
