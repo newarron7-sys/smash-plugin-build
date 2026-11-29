@@ -346,7 +346,9 @@ if n_cuit:
     if os.environ.get('TR_SCENE'):
         os.makedirs(os.path.join(os.environ['TR_SCENE'], 'tex'), exist_ok=True)
         Image.fromarray(_bk.astype(np.uint8), 'RGBA').save(os.path.join(os.environ['TR_SCENE'], 'tex', 'bake.png'))
-    print('carte d\'ombres :', n_cuit, 'matériaux,', TEX['BakeMap'].size)
+    _src = np.asarray(TEX['BakeMap'].convert('RGB')).astype(np.float32)
+    print('carte d\'ombres :', n_cuit, 'matériaux,', TEX['BakeMap'].size, 'Brawl moyenne', _src.reshape(-1, 3).mean(0).round(1),
+          'médiane', np.median(_src.mean(2)).round(1), 'p90', np.percentile(_src.mean(2), 90).round(1), '-> facteur', os.environ.get('TR_BAKE_K', '1.0'))
 CONT = REF_DOS or YS
 BOXED = os.environ.get('TR_BOXED', '')     # v6 salle d'entraînement : méthode du mod « Training Stage: Boxed » (462054)
 
