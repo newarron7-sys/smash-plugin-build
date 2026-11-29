@@ -156,7 +156,7 @@ def genre(t):
     if t == LIGNE:
         return 'l'
     if t in ADD:
-        return 'a' if SUR else 'add'
+        return 'a' if (SUR and os.environ.get('TR_ADDITIF', '0') != '1') else 'add'
     a = np.asarray(TEX[t].convert('RGBA'))[:, :, 3]
     return 'a' if int(a.min()) < 200 else 'o'
 
