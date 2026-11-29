@@ -88,6 +88,8 @@ for _mn, o in garde:
             o['nrm'] = o['nrm'][k_]
             if o['uv'] is not None:
                 o['uv'] = o['uv'][k_]
+            if o.get('uv1') is not None:
+                o['uv1'] = o['uv1'][k_]
 garde = [(m_, o) for m_, o in garde if len(o['pos'])]
 
 # v5 (demande du joueur) : bloc sous le sol jusqu'à y BAS (on voyait le vide) : façade avant (z 64,8) et côté droit (x 199,7)
