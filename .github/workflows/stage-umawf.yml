@@ -74,8 +74,10 @@ jobs:
           export TR_CACHES=dys_balancer_set,dys_trainer_far_set,dys_trainer_set,dys_trainerm_far_set,dys_trainerm_set,exercisebike_set,stc_cover_set,stc_eff_set,stc_machine_set,stc_room_set,stc_wall_set
           M="/tmp/out/mod/(Stage) Tracen Academy (Wii Fit L)"; mkdir -p "$M"
           export TR_FORME=normal_s01 TR_PFX=uma_ TR_MODELES=Uma TR_SUR=1 TR_CIEL_ECH=0.3 TR_ZMAX=120 TR_ZMAX_TEX=tex_env_cutin1053_00_00_alpha00,tex_env_cutin1053_00_00_base00
-          export TR_CLIP='-140,140,-20,250' TR_CAMERA='-170,170,170,-40' TR_BLAST='-320,320,260,-130' TR_SPAWNS='-60,20,-100,60'
-          TR_SCENE=/tmp/rendu TR_COLL_PNG=/tmp/out/collisions.png python3 -u outils/stagekit/stage/tools/tr_alt.py /tmp/out/travail/tr.pac /tmp/liste_tr.txt "$(cat /tmp/ys.txt)" "$(cat /tmp/neon.txt)" "$(cat /tmp/lvd.txt)" "$M" 2>&1 | tee /tmp/out/construction.txt | tail -5 | cut -c1-80
+          export TR_CAMERA='-170,170,170,-40' TR_BLAST='-320,320,260,-130' TR_SPAWNS='-60,20,-100,60'
+          TR_COLL_U='-130,130,250' TR_SCENE=/tmp/rendu TR_COLL_PNG=/tmp/out/collisions.png python3 -u outils/stagekit/stage/tools/tr_alt.py /tmp/out/travail/tr.pac /tmp/liste_tr.txt "$(cat /tmp/ys.txt)" "$(cat /tmp/neon.txt)" "$(cat /tmp/lvd.txt)" "$M" 2>&1 | tee /tmp/out/construction.txt | tail -5 | cut -c1-80
+          M2="/tmp/out/mod_b/(Stage) Tracen Academy (Wii Fit L) test sol seul"; mkdir -p "$M2"
+          TR_COLL_SOL='-130,130' python3 -u outils/stagekit/stage/tools/tr_alt.py /tmp/out/travail/tr.pac /tmp/liste_tr.txt "$(cat /tmp/ys.txt)" "$(cat /tmp/neon.txt)" "$(cat /tmp/lvd.txt)" "$M2" 2>&1 | tee /tmp/out/construction_b.txt | tail -3 | cut -c1-80
       - name: Apercus (image + animation des lignes)
         run: |
           set +e
@@ -86,12 +88,14 @@ jobs:
           M="/tmp/out/mod/(Stage) Tracen Academy (Wii Fit L)"
           UI_NOM=wiifit UI_SUFFIXE=_s01 UI_CAM='0,45,330,0,60,-150,45,55' UI_FOND=000000 NODE_PATH=/tmp/rn/node_modules python3 -u outils/stagekit/stage/tools/ui_pp.py $R /tmp/refui "$M/ui" /tmp/out/ui_apercu > /tmp/out/ui.txt 2>&1
           grep -c "greffé" /tmp/out/ui.txt
+          cp -r "$M/ui" "/tmp/out/mod_b/(Stage) Tracen Academy (Wii Fit L) test sol seul/"
           cd $R
           NODE_PATH=/tmp/rn/node_modules UI_FOND=8fb4d8 node rendu.js /tmp/out/apercu_jeu.png 1280 720 0 45 300 0 35 0 40 > /tmp/out/rendu.txt 2>&1
           NODE_PATH=/tmp/rn/node_modules UI_FOND=8fb4d8 node rendu.js /tmp/out/apercu_recule.png 1280 720 0 70 450 0 45 0 45 >> /tmp/out/rendu.txt 2>&1
           NODE_PATH=/tmp/rn/node_modules UI_FOND=8fb4d8 node rendu.js /tmp/out/apercu_haut.png 1280 720 0 900 900 0 0 0 50 >> /tmp/out/rendu.txt 2>&1
           (cd /tmp/out/mod && find . -type f | sort > /tmp/out/mod_liste.txt); wc -l < /tmp/out/mod_liste.txt
           (cd /tmp/out/mod && zip -qr /tmp/out/Tracen_Academy_WiiFit_L.zip .)
+          (cd /tmp/out/mod_b && zip -qr /tmp/out/Tracen_test_sol_seul.zip .)
           true
       - name: Chiffrer (cle de la session) et publier
         if: always()
@@ -102,4 +106,3 @@ jobs:
           openssl pkeyutl -encrypt -pubin -inkey cle_session.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k.bin -out /tmp/pub/k.session.enc; rm -f /tmp/k.bin /tmp/o.tgz
           cd /tmp/pub && git init -q -b sortie_umawf && git config user.name gha && git config user.email gha@users.noreply.github.com
           git add -A && git commit -q -m "umawf" && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" sortie_umawf
-# relance

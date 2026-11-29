@@ -499,6 +499,20 @@ if BLOCS:
     _ymin = min(p_[1] for p_ in PTS)
     PTS = [(p_[0], BAS) + tuple(p_[2:]) if abs(p_[1] - _ymin) < 0.01 else tuple(p_) for p_ in PTS]
     print('collisions : bas du bloc %.1f -> %.1f (mur à droite)' % (_ymin, BAS))
+if os.environ.get('TR_COLL_U'):
+    # une seule collision d'un seul tenant (comme Training Rooms, qui se charge) : mur gauche, sol, mur droit
+    _x0, _x1, _yh = [float(v) for v in os.environ['TR_COLL_U'].split(',')]
+    PTS = [(_x0, _yh), (_x0, 0.0), (_x1, 0.0), (_x1, _yh)]
+    PLS = [(0, 1, 0x18, 0), (1, 2, 0x11, 0), (2, 3, 0x14, 0)]
+    PTS0 = list(PTS)
+    print('collisions : une seule chaîne murs + sol', PTS)
+elif os.environ.get('TR_COLL_SOL'):
+    # test : sol seul, sans murs
+    _x0, _x1 = [float(v) for v in os.environ['TR_COLL_SOL'].split(',')]
+    PTS = [(_x0, 0.0), (_x1, 0.0)]
+    PLS = [(0, 1, 0x11, 0)]
+    PTS0 = list(PTS)
+    print('collisions : sol seul', PTS)
 if os.environ.get('TR_CLIP'):
     # collisions coupées à la zone utile (Tracen : sol ±500 et murs ±500 de haut, bien au-delà des zones de K.O.)
     _x0, _x1, _y0, _y1 = [float(v) for v in os.environ['TR_CLIP'].split(',')]
