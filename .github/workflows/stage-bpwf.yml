@@ -78,7 +78,7 @@ jobs:
           export TR_FORME=normal_s02 TR_PFX=bp_ TR_MODELES='Blueprints,City,Clouds 1' TR_SUR=1 TR_LOIN='City,Clouds 1' TR_LOIN_ECH=0.3 TR_REBORDS=0 TR_SANS_TEX=TShadow1,frea01 TR_SANS_OBJ=Windows TR_CUIT_REF="$(cat /tmp/cuitref.txt)" TR_ZMAX="${BP_ZMAX:-1e9}"
           export TR_CAMERA='-520,550,300,-60' TR_BLAST='-660,690,460,-250' TR_SPAWNS='-60,20,-100,60'
           # luminosité des cartes d'ombres du jeu (Smashville 387162) vs celle de Brawl
-          for f in $(find "$(cat /tmp/cuitref.txt)" -name "bake_*lit*.nutexb" | head -4); do ultimate_tex_cli "$f" "/tmp/$(basename $f .nutexb).png" >/dev/null 2>&1; done
+          find "$(cat /tmp/cuitref.txt)" -name "bake_*lit*.nutexb" | head -4 | while IFS= read -r f; do ultimate_tex_cli "$f" "/tmp/$(basename "$f" .nutexb).png" >/dev/null 2>&1 || true; done
           python3 - <<'PY' | tee /tmp/out/bake_stats.txt
           import glob, numpy as np
           from PIL import Image
@@ -87,6 +87,7 @@ jobs:
               m = a[:, :, 3] > 0
               print(f, 'RGB moyenne', a[:, :, :3][m].mean(0).round(1), 'médiane', np.median(a[:, :, :3][m].mean(1)).round(1), 'p90', np.percentile(a[:, :, :3][m].mean(1), 90).round(1), 'alpha moy', a[:, :, 3].mean().round(1))
           PY
+          true
           TR_SCENE=/tmp/rendu TR_COLL_PNG=/tmp/out/collisions.png python3 -u outils/stagekit/stage/tools/tr_alt.py /tmp/out/travail/tr.pac /tmp/liste_tr.txt "$(cat /tmp/ys.txt)" "$(cat /tmp/neon.txt)" "$(cat /tmp/lvd.txt)" "$M" 2>&1 | tee /tmp/out/construction.txt | tail -5 | cut -c1-80
       - name: Apercus (image + animation des lignes)
         run: |
