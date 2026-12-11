@@ -17,6 +17,7 @@
 //! - v0.5 (comme le mod Brawl) : le combattant touché est envoyé juste derrière la zone de K.O. dans la direction
 //!   de la balle : c'est le vrai K.O. du jeu (rayon, son) qui se joue. Pas d'effet ajouté (ni rayon, ni traînée).
 //! - v0.6 : balle du mod Brawl (modèle + texture, dans item/soccerball) et 2× plus grosse (comme dans Brawl).
+//! - v0.25 : journal sur la carte SD coupé (l'écriture toutes les 2 s causait des freezes).
 //! - v0.24 : tous les compteurs de temps de l'objet remis chaque image ; si la balle disparaît quand même, recréée aussitôt avec son état.
 //! - v0.23 : sons : rebond sur le décor, balle qui touche un joueur.
 //! - v0.22 : la balle ne clignote / disparaît plus : toujours en statut FALL, sans collision décor.
@@ -46,7 +47,9 @@ use smashline::*;
 
 /// v0.12 : journal de diagnostic sur la carte SD (sd:/ballon_log.txt)
 static mut NB_LOG: u32 = 0;
+const JOURNAL: bool = false;
 fn log(m: &str) {
+    if !JOURNAL { return; }
     unsafe {
         if NB_LOG > 1500 { return; }
         NB_LOG += 1;
@@ -631,6 +634,6 @@ unsafe fn ballon_frame_(fighter: &mut L2CFighterCommon) {
 
 #[skyline::main(name = "ballon")]
 pub fn main() {
-    log("=== plugin ballon v0.24 chargé ===");
+    log("=== plugin ballon v0.25 chargé ===");
     Agent::new("fighter").on_line(Main, ballon_frame).install();
 }
