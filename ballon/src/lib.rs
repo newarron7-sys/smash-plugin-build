@@ -17,6 +17,7 @@
 //! - v0.5 (comme le mod Brawl) : le combattant touché est envoyé juste derrière la zone de K.O. dans la direction
 //!   de la balle : c'est le vrai K.O. du jeu (rayon, son) qui se joue. Pas d'effet ajouté (ni rayon, ni traînée).
 //! - v0.6 : balle du mod Brawl (modèle + texture, dans item/soccerball) et 2× plus grosse (comme dans Brawl).
+//! - v0.26 : la minuterie propre au Ballon de foot (VALUE_3) est remise chaque image : la balle ne disparaît plus.
 //! - v0.25 : journal sur la carte SD coupé (l'écriture toutes les 2 s causait des freezes).
 //! - v0.24 : tous les compteurs de temps de l'objet remis chaque image ; si la balle disparaît quand même, recréée aussitôt avec son état.
 //! - v0.23 : sons : rebond sur le décor, balle qui touche un joueur.
@@ -203,6 +204,7 @@ static mut INIT: [i32; 10] = [0; 10];
 #[derive(Clone, Copy)]
 struct Sauve { pos: (f32, f32), dir: (f32, f32), vit: f32, proprio: i32, amorti: bool, vy: f32, bonus: f32 }
 static mut SAUVE: Option<Sauve> = None;
+static mut MINUTERIE0: i32 = -1; // v0.26 : minuterie propre au Ballon de foot (VALUE_3, ~898 images), remise chaque image
 static mut VIE0: i32 = -1; // v0.17 : durée de vie de la balle à son apparition, remise chaque image (plus de clignotement / disparition)
 static mut ROT: f32 = 0.0; // v0.21 : rotation visuelle de la balle (degrés)
 static mut EN_COURS: bool = false; // v0.8 : anti ré-entrée (changer le statut relance la boucle du combattant -> récursion infinie)
@@ -348,6 +350,7 @@ unsafe fn apparaitre(boma: *mut BattleObjectModuleAccessor) {
         for (i, &k) in compteurs().iter().enumerate() { INIT[i] = WorkModule::get_int(ib, k); }
         log(&format!("objet au départ : {}", etat_objet(ib)));
         VIE0 = WorkModule::get_int(ib, *ITEM_INSTANCE_WORK_INT_LIFE_TIME);
+        MINUTERIE0 = WorkModule::get_int(ib, *ITEM_INSTANCE_WORK_INT_VALUE_3);
         log(&format!("vie balle : {} / max {}", VIE0, WorkModule::get_int(ib, *ITEM_INSTANCE_WORK_INT_LIFE_TIME_MAX)));
         StatusModule::change_status_force(ib, *ITEM_STATUS_KIND_FALL, false);
         PostureModule::set_pos(ib, &Vector3f { x: POS.0, y: POS.1, z: 0.0 });
@@ -513,6 +516,9 @@ unsafe fn physique() {
         log(&format!("objet image {} : {}", IMAGE, etat_objet(ib)));
     }
     for (i, &k) in compteurs().iter().enumerate() { WorkModule::set_int(ib, INIT[i], k); }
+    if MINUTERIE0 > 0 {
+        WorkModule::set_int(ib, MINUTERIE0, *ITEM_INSTANCE_WORK_INT_VALUE_3);
+    }
     if VIE0 >= 0 {
         if IMAGE % 600 == 0 {
             log(&format!("vie balle avant remise : {}", WorkModule::get_int(ib, *ITEM_INSTANCE_WORK_INT_LIFE_TIME)));
@@ -634,6 +640,6 @@ unsafe fn ballon_frame_(fighter: &mut L2CFighterCommon) {
 
 #[skyline::main(name = "ballon")]
 pub fn main() {
-    log("=== plugin ballon v0.25 chargé ===");
+    log("=== plugin ballon v0.26 chargé ===");
     Agent::new("fighter").on_line(Main, ballon_frame).install();
 }
