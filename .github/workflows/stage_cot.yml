@@ -24,19 +24,17 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: lvd de formes Champ de bataille / Omega (battle/param) + mods de reference complets
+      - name: lvd de formes battle (602498 SMW Yoshi's Island, 525780, 636491)
         run: |
           set +e +o pipefail
-          for m in 481040 563291; do
-            python3 -u outils/stage/gb_fetch.py mod $m /tmp/m$m 2>&1 | head -300
-            mkdir -p /tmp/out/m$m && cp -r /tmp/m$m/$m /tmp/out/m$m/ 2>/dev/null
-          done
-          for q in "yoshi's island melee omega" "omega walls" "omega form" "battlefield form" "walls" "omega" "lvd" "collision"; do
-            python3 -u outils/stage/gb_fetch.py cherche "$q" /battle/param/ /tmp/lv 3 2>&1 | grep -v "^    " | grep "REFERENCE\|recherche" 
-          done
-          mkdir -p /tmp/out/lv
-          find /tmp/lv -type f -path "*/battle/param/*" -print0 | while IFS= read -r -d '' f; do
-            n=$(echo "$f" | md5sum | cut -c1-6); mkdir -p /tmp/out/lv/$n; cp "$f" /tmp/out/lv/$n/; echo "$f" > /tmp/out/lv/$n/source.txt; echo "LVD $n $f"
+          for m in 602498 525780 636491; do
+            python3 -u outils/stage/gb_fetch.py mod $m /tmp/m$m 2>&1 | grep -v "^    " | head -20
+            python3 -u outils/stage/gb_fetch.py mod $m /tmp/x 2>&1 | grep "^    " | grep -i "battle/param\|config\|yoshi_yoster/battle" | head -40
+            find /tmp/m$m -type f -path "*/battle/param/*" -print0 | while IFS= read -r -d '' f; do
+              n=$(echo "$f" | md5sum | cut -c1-6); mkdir -p /tmp/out/lv/$n; cp "$f" /tmp/out/lv/$n/; echo "$f" > /tmp/out/lv/$n/source.txt; echo "LVD $n $f"
+            done
+            find /tmp/m$m -type d -path "*stage/yoshi_yoster" -print0 | while IFS= read -r -d '' d; do mkdir -p /tmp/out/yy$m; cp -r "$d" /tmp/out/yy$m/; done
+            find /tmp/m$m -name "config*.json" -print0 | while IFS= read -r -d '' f; do mkdir -p /tmp/out/cfg$m; cp "$f" /tmp/out/cfg$m/; done
           done
           du -sh /tmp/out; true
       - name: Chiffrer et publier (branche sortie_stage_cot)
