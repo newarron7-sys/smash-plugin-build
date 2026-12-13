@@ -24,20 +24,19 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Arknights Training Room (GameBanana 664503) + references Yoshi's Island (Melee)
+      - name: lvd de formes Champ de bataille / Omega (battle/param) + mods de reference complets
         run: |
           set +e +o pipefail
-          curl -sL "https://gamebanana.com/apiv11/Mod/664503?_csvProperties=_sName,_sText,_sVersion" | python3 -c "import json,sys,re,html;d=json.load(sys.stdin);print(d.get('_sName'));print(html.unescape(re.sub('<[^>]+>','\n',d.get('_sText',''))))"
-          python3 -u outils/stage/gb_fetch.py mod 664503 /tmp/ak 2>&1 | head -80
-          mkdir -p /tmp/out/ak && find /tmp/ak -type f -not -path "*archives*" -print0 | while IFS= read -r -d '' f; do cp "$f" /tmp/out/ak/; done
-          ls -la /tmp/out/ak
-          for q in "yoshi's island melee" "yoshi's island" "yoshi island" "yoster"; do
-            python3 -u outils/stage/gb_fetch.py cherche "$q" stage/yoshi_yoster /tmp/yy 4 2>&1 | grep -v "^    " | tail -40
+          for m in 481040 563291; do
+            python3 -u outils/stage/gb_fetch.py mod $m /tmp/m$m 2>&1 | head -300
+            mkdir -p /tmp/out/m$m && cp -r /tmp/m$m/$m /tmp/out/m$m/ 2>/dev/null
           done
-          mkdir -p /tmp/out/yy
-          find /tmp/yy -type d -path "*stage/yoshi_yoster" -print0 | while IFS= read -r -d '' d; do
-            n=$(echo "$d" | md5sum | cut -c1-6); mkdir -p /tmp/out/yy/$n; cp -r "$d" /tmp/out/yy/$n/; echo "$d" > /tmp/out/yy/$n/source.txt
-            echo "== $n $(find "$d" -type f | wc -l) fichiers ($d)"; find "$d" -type f | sed "s#$d/##" | head -80
+          for q in "yoshi's island melee omega" "omega walls" "omega form" "battlefield form" "walls" "omega" "lvd" "collision"; do
+            python3 -u outils/stage/gb_fetch.py cherche "$q" /battle/param/ /tmp/lv 3 2>&1 | grep -v "^    " | grep "REFERENCE\|recherche" 
+          done
+          mkdir -p /tmp/out/lv
+          find /tmp/lv -type f -path "*/battle/param/*" -print0 | while IFS= read -r -d '' f; do
+            n=$(echo "$f" | md5sum | cut -c1-6); mkdir -p /tmp/out/lv/$n; cp "$f" /tmp/out/lv/$n/; echo "$f" > /tmp/out/lv/$n/source.txt; echo "LVD $n $f"
           done
           du -sh /tmp/out; true
       - name: Chiffrer et publier (branche sortie_stage_cot)
