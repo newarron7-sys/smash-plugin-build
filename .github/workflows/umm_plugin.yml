@@ -39,7 +39,7 @@ jobs:
           grep -E -A14 "^(error|warning: unused)" /tmp/build.log | head -200 || true
           ls target/aarch64-skyline-switch/release/*.nro >/dev/null 2>&1 || tail -80 /tmp/build.log
           N=$(ls target/aarch64-skyline-switch/release/*.nro | head -1); test -s "$N"
-          D="/tmp/out/Ultimate Mod Menu 2.3.3 (13.0.4)"; mkdir -p "$D"; cp "$N" "$D/plugin.nro"; cp -r assets/. "$D/"; cp LICENSE "$D/"
+          D="/tmp/out/Ultimate Mod Menu"; mkdir -p "$D"; cp "$N" "$D/plugin.nro"; cp -r assets/. "$D/"; cp LICENSE "$D/"
           ls -la "$D"
       - name: Chiffrer et publier (branche sortie_umm1304)
         if: always()
