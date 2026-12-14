@@ -24,39 +24,35 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Liste des stages GGST (categorie 14173)
+      - name: Contenu des stages GGST candidats (pak)
         run: |
           set +e +o pipefail
+          sudo apt-get install -y p7zip-full p7zip-rar unrar >/dev/null 2>&1
+          (cargo install --git https://github.com/trumank/repak repak_cli --locked >/tmp/repak.txt 2>&1 || cargo install --git https://github.com/trumank/repak repak_cli >>/tmp/repak.txt 2>&1); command -v repak || tail -5 /tmp/repak.txt
           mkdir -p /tmp/out/ggst
-          python3 - <<'PY'
-          import json, urllib.request, time
-          def get(u):
-              for i in range(4):
-                  try:
-                      return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read())
-                  except Exception as e:
-                      time.sleep(3)
-              return {}
-          out = []
-          for page in range(1, 20):
-              d = get('https://gamebanana.com/apiv11/Mod/Index?_nPerpage=50&_nPage=%d&_aFilters%%5BGeneric_Category%%5D=14173' % page)
-              recs = d.get('_aRecords', [])
-              if not recs: break
-              for r in recs:
-                  out.append(r)
-          print(len(out), 'mods')
-          rows = []
-          for r in out:
-              i = r['_idRow']
-              f = get('https://gamebanana.com/apiv11/Mod/%d?_csvProperties=_sName,_aFiles,_nLikeCount,_nViewCount,_tsDateAdded,_sDescription,_aCategory' % i)
-              files = [(x['_sFile'], x['_nFilesize'], x['_idRow']) for x in f.get('_aFiles', [])]
-              tot = sum(x[1] for x in files)
-              rows.append((i, f.get('_sName', r.get('_sName')), tot, f.get('_nLikeCount'), f.get('_nViewCount'), f.get('_tsDateAdded'), (f.get('_sDescription') or '')[:120], files))
-          rows.sort(key=lambda x: -x[2])
-          json.dump(rows, open('/tmp/out/ggst/liste.json', 'w'), indent=1)
-          for r in rows:
-              print('%7d | %-45s | %7.1f Mo | likes %s | vues %s | %s' % (r[0], (r[1] or '')[:45], r[2] / 1048576, r[3], r[4], r[6].replace('\n', ' ')))
-          PY
+          for m in 478761 392695 436556 341924 484217 687500 392692 407730 540523; do
+            echo "################ MOD $m"
+            d=/tmp/g/$m; mkdir -p $d/x
+            curl -sL "https://gamebanana.com/apiv11/Mod/$m?_csvProperties=_sName,_sText,_aFiles,_aPreviewMedia" -o $d/api.json
+            python3 -c "
+          import json,re,html
+          d=json.load(open('$d/api.json'))
+          print(d.get('_sName')); print(html.unescape(re.sub('<[^>]+>',' ',d.get('_sText','')))[:700].replace(chr(10),' '))
+          open('$d/urls.txt','w').write(chr(10).join(f['_sDownloadUrl']+' '+f['_sFile'] for f in d.get('_aFiles',[])))
+          open('$d/imgs.txt','w').write(chr(10).join(m['_sBaseUrl']+'/'+m['_sFile'] for m in d.get('_aPreviewMedia',{}).get('_aImages',[])[:4]))
+          "
+            mkdir -p /tmp/out/ggst/$m; k=0; while read u; do k=$((k+1)); curl -sL "$u" -o /tmp/out/ggst/$m/img$k.jpg; done < $d/imgs.txt
+            while read u n; do curl -sL "$u" -o "$d/$n"; (cd $d/x && 7z x -y "$d/$n" >/dev/null 2>&1 || unrar x -o+ "$d/$n" >/dev/null 2>&1); done < $d/urls.txt
+            find $d/x -type f -printf '%s\t%P\n' | sort -k2 | head -30
+            find $d/x -name '*.pak' -print0 | while IFS= read -r -d '' p; do
+              echo "== pak $(basename "$p")"
+              repak list "$p" > /tmp/l.txt 2>&1; repak info "$p" 2>&1 | head -8
+              echo "entrees: $(wc -l < /tmp/l.txt)  maillages(StaticMesh/SM_/Mesh/): $(grep -c -i -E '/SM_|/Mesh/|_SM\.|StaticMesh' /tmp/l.txt)  textures(T_): $(grep -c -i -E '/T_' /tmp/l.txt)  maps(.umap): $(grep -c -i '\.umap' /tmp/l.txt)"
+              sed 's#/[^/]*$##' /tmp/l.txt | sort | uniq -c | sort -rn | head -12
+              grep -i -E '\.umap' /tmp/l.txt | head -5
+              cp /tmp/l.txt "/tmp/out/ggst/$m/liste_$(basename "$p").txt"
+            done
+          done
           true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
