@@ -24,22 +24,24 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Recherche Council of Three (GGST) porte sur Smash
+      - name: Council of Three pour +R (GameBanana 582547)
         run: |
           set +e +o pipefail
-          mkdir -p /tmp/out
-          for q in "council of three" "council three" "guilty gear strive stage" "ggst stage" "strive stage" "guilty gear stage" "council"; do
-            for g in "" "&_idGameRow=6498"; do
-              curl -sL "https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match${g}&_sSearchString=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")&_nPage=1&_nPerpage=50" -o /tmp/r.json
-              echo "=== $q ${g}"
-              python3 -c "
-          import json
-          d=json.load(open('/tmp/r.json'))
-          for r in d.get('_aRecords',[]):
-              print(r.get('_idRow'), '|', r.get('_aGame',{}).get('_sName'), '|', r.get('_aRootCategory',{}).get('_sName'), '|', r.get('_sName'))
+          mkdir -p /tmp/out/c3
+          curl -sL "https://gamebanana.com/apiv11/Mod/582547?_csvProperties=_sName,_sText,_aFiles,_aPreviewMedia" -o /tmp/out/c3/api.json
+          python3 -c "
+          import json,re,html
+          d=json.load(open('/tmp/out/c3/api.json'))
+          print(d.get('_sName')); print(html.unescape(re.sub('<[^>]+>',' ',d.get('_sText','')))[:1500])
+          for f in d.get('_aFiles',[]): print(f['_idRow'],f['_sFile'],f['_nFilesize'],f.get('_sDescription'))
+          for m in d.get('_aPreviewMedia',{}).get('_aImages',[]): print('IMG',m['_sBaseUrl']+'/'+m['_sFile'])
+          open('/tmp/c3_urls.txt','w').write('\n'.join(f['_sDownloadUrl']+' '+f['_sFile'] for f in d.get('_aFiles',[])))
+          open('/tmp/c3_imgs.txt','w').write('\n'.join(m['_sBaseUrl']+'/'+m['_sFile'] for m in d.get('_aPreviewMedia',{}).get('_aImages',[])))
           "
-            done
-          done
+          while read u; do curl -sL "$u" -o "/tmp/out/c3/$(basename $u)"; done < /tmp/c3_imgs.txt
+          while read u n; do curl -sL "$u" -o "/tmp/c3_$n"; mkdir -p /tmp/c3x; (cd /tmp/c3x && 7z x -y "/tmp/c3_$n" >/dev/null); done < /tmp/c3_urls.txt
+          find /tmp/c3x -type f -printf '%s\t%p\n' | sort -k2 | head -100
+          du -sh /tmp/c3x
           true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
