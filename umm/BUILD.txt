@@ -1,0 +1,46 @@
+Ultimate Mod Menu v2.3.3
+Use Rust with cargo-skyline and its Switch toolchain installed.
+Run the following command from this folder.
+
+cargo skyline build --release -- --locked
+
+Copy target/aarch64-skyline-switch/release/libultimate_mod_menu.nro
+to ultimate/mods/Ultimate Mod Menu/plugin.nro. Copy the contents of
+assets and LICENSE into that same mod folder. Keep the ui tree intact.
+
+The icons and generated catalog tables are included as build inputs.
+The optional Windows host checks use Python 3 and stable rustc on PATH.
+Run python test_switch.py from this folder.
+For scanner tests run cargo +stable test --manifest-path music-check/Cargo.toml --lib
+Set UMM_TEST_MODS to a local mods directory to include the optional pack check.
+
+Stage Select
+The 115 standard entries are in src/stage_data.rs. The dashboard archive
+includes the standard images and reusable custom preview panes.
+src/preview_header.bin is a texture container template without pixels.
+Custom stage data is discovered at startup. No local pack is needed
+to compile the plugin. When setting UMM_TEST_MODS, point it at a copy
+of a mods directory with added music for the optional music test.
+Omit that variable for all standalone fixture tests.
+
+Costume previews
+src/costume_keys.rs associates the standard switcher fighters with their
+13.0.5 game paths and database rows. No added costumes are hardcoded.
+Stock previews use ARCropolis. Extra portraits come from active mod folders
+under ui/replace or ui/replace_patch. The game and mods provide the art.
+
+Custom fighters
+src/movesets.rs joins the filesystem inventory to the paused match.
+src/switch.rs checks CSK and native character registration before reload.
+Set UMM_TEST_MODS to an installed mods folder and UMM_REPORT to an output
+JSON path to exercise on-disk detection. The test has no preset slot inputs.
+Live registration checks require the game running in a local battle.
+
+Menu lettering
+src/native_ui/lettering.bin is a build input. Its two sets of glyphs
+were baked with Pillow 12.1.1 from the Inter variable font at
+https://github.com/google/fonts/tree/main/ofl/inter
+See assets/CREDITS.txt for the font license. To rebuild the glyphs use
+python src/native_ui/font_build.py Inter.ttf
+The plugin draws 18 picture bands behind the native album browser. Source
+art for stage, fighter and series icons stays in separate panes.

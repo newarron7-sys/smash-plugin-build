@@ -1,0 +1,11 @@
+{
+  "new-dir-infos": [
+    "ui/layout/menu/ultimate_mod_menu",
+    "ui/layout/menu/ultimate_mod_menu/dashboard"
+  ],
+  "new-dir-files": {
+    "ui/layout/menu/ultimate_mod_menu/dashboard": [
+      "ui/layout/menu/ultimate_mod_menu/dashboard/layout.arc"
+    ]
+  }
+}

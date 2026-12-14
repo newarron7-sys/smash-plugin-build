@@ -1,0 +1,8 @@
+Native UI helpers adapted from Raytwo/ARCropolis v4.1.1, commit fafcfea (GPL-3.0).
+Stock ARCropolis binary, loader and resources remain unchanged.
+Ultimate Mod Menu owns a match-pause overlay. It hooks only the game's StatePause
+entry/update, using a bundled copy of ARC's arcadia_config layout under a private
+ui/layout/menu/ultimate_mod_menu/dashboard/layout.arc path. Assets and directory
+registration ship with this mod; the installed ARC resources are not modified.
+The generic helpers were carried forward from this workspace's EIA integration.
+No filesystem, NRO loading, preset manager, updater or ARCropolis configuration code is copied into this plugin.

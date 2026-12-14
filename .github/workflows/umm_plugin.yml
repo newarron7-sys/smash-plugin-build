@@ -1,0 +1,53 @@
+name: Ultimate Mod Menu 2.3.3 - port 13.0.4
+on:
+  push:
+    branches: [ umm1304 ]
+    paths: [ 'umm/**', '.github/workflows/umm_plugin.yml' ]
+permissions:
+  contents: write
+concurrency:
+  group: umm-plugin
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache outils (cargo-skyline, toolchain Switch)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-skyline
+            ~/.cargo/skyline
+            ~/.rustup/toolchains/*skyline*
+            ~/.cargo/registry
+            ~/.cargo/git
+            umm/target
+          key: umm-skyline-v1-${{ hashFiles('umm/Cargo.lock') }}
+          restore-keys: |
+            ballon-skyline-v1-
+            skyline-v1-
+      - name: Compiler
+        working-directory: umm
+        timeout-minutes: 70
+        run: |
+          command -v cargo-skyline >/dev/null || cargo install cargo-skyline
+          if ! (rustup toolchain list | grep -qi skyline && [ -d ~/.cargo/skyline/toolchain ]); then for i in 1 2 3 4 5; do cargo skyline update-std && break; sleep 20; done; fi
+          mkdir -p /tmp/out; rm -f target/aarch64-skyline-switch/release/*.nro
+          set +o pipefail; yes | CARGO_TERM_COLOR=never cargo skyline build --release -- --locked > /tmp/build.log 2>&1 || true; set -o pipefail
+          grep -E -A14 "^(error|warning: unused)" /tmp/build.log | head -200 || true
+          ls target/aarch64-skyline-switch/release/*.nro >/dev/null 2>&1 || tail -80 /tmp/build.log
+          N=$(ls target/aarch64-skyline-switch/release/*.nro | head -1); test -s "$N"
+          D="/tmp/out/Ultimate Mod Menu 2.3.3 (13.0.4)"; mkdir -p "$D"; cp "$N" "$D/plugin.nro"; cp -r assets/. "$D/"; cp LICENSE "$D/"
+          ls -la "$D"
+      - name: Chiffrer et publier (branche sortie_umm1304)
+        if: always()
+        run: |
+          mkdir -p /tmp/pub /tmp/out; cp /tmp/build.log /tmp/out/ 2>/dev/null; openssl rand -out /tmp/k.bin 32
+          tar cz -C /tmp/out . | openssl enc -aes-256-cbc -pbkdf2 -pass file:/tmp/k.bin > /tmp/pub/out.tgz.enc
+          openssl pkeyutl -encrypt -pubin -inkey $GITHUB_WORKSPACE/cle_session.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k.bin -out /tmp/pub/k.session.enc
+          rm -f /tmp/k.bin
+          cd /tmp/pub && git init -q -b s && git config user.name gha && git config user.email gha@users.noreply.github.com
+          git add -A && git commit -q -m "umm 13.0.4 chiffre ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" s:sortie_umm1304
