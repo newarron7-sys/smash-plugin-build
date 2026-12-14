@@ -41,9 +41,9 @@ jobs:
           open('$d/urls.txt','w').write(chr(10).join(f['_sDownloadUrl']+' '+f['_sFile'] for f in d.get('_aFiles',[])))
           open('$d/imgs.txt','w').write(chr(10).join(m['_sBaseUrl']+'/'+m['_sFile'] for m in d.get('_aPreviewMedia',{}).get('_aImages',[])[:4]))
           "
-            mkdir -p /tmp/out/ggst/$m; k=0; while read u; do k=$((k+1)); curl -sL "$u" -o /tmp/out/ggst/$m/img$k.jpg; done < $d/imgs.txt
+            mkdir -p /tmp/out/ggst/$m; k=0; while read u || [ -n "$u" ]; do k=$((k+1)); curl -sL "$u" -o /tmp/out/ggst/$m/img$k.jpg; done < $d/imgs.txt
             cat $d/urls.txt; echo
-            while read u n; do curl -sSL --retry 3 -A "Mozilla/5.0" "$u" -o "$d/f_$n" -w "http %{http_code} %{size_download} %{url_effective}\n"; file "$d/f_$n"; (cd $d/x && 7z x -y "$d/f_$n" >/dev/null 2>&1 || unrar x -o+ "$d/f_$n" >/dev/null 2>&1); done < $d/urls.txt
+            while read u n || [ -n "$u" ]; do curl -sSL --retry 3 -A "Mozilla/5.0" "$u" -o "$d/f_$n" -w "http %{http_code} %{size_download} %{url_effective}\n"; file "$d/f_$n"; (cd $d/x && 7z x -y "$d/f_$n" >/dev/null 2>&1 || unrar x -o+ "$d/f_$n" >/dev/null 2>&1); done < $d/urls.txt
             find $d/x -type f -printf '%s\t%P\n' | sort -k2 | head -30
             find $d/x -name '*.pak' -print0 | while IFS= read -r -d '' p; do
               echo "== pak $(basename "$p")"
