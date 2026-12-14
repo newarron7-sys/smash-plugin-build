@@ -24,19 +24,22 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: lvd de formes battle (602498 SMW Yoshi's Island, 525780, 636491)
+      - name: Ultimate Mod Menu (GameBanana 726513) - fichiers et sources
         run: |
           set +e +o pipefail
-          for m in 602498 525780 636491; do
-            python3 -u outils/stage/gb_fetch.py mod $m /tmp/m$m 2>&1 | grep -v "^    " | head -20
-            python3 -u outils/stage/gb_fetch.py mod $m /tmp/x 2>&1 | grep "^    " | grep -i "battle/param\|config\|yoshi_yoster/battle" | head -40
-            find /tmp/m$m -type f -path "*/battle/param/*" -print0 | while IFS= read -r -d '' f; do
-              n=$(echo "$f" | md5sum | cut -c1-6); mkdir -p /tmp/out/lv/$n; cp "$f" /tmp/out/lv/$n/; echo "$f" > /tmp/out/lv/$n/source.txt; echo "LVD $n $f"
-            done
-            find /tmp/m$m -type d -path "*stage/yoshi_yoster" -print0 | while IFS= read -r -d '' d; do mkdir -p /tmp/out/yy$m; cp -r "$d" /tmp/out/yy$m/; done
-            find /tmp/m$m -name "config*.json" -print0 | while IFS= read -r -d '' f; do mkdir -p /tmp/out/cfg$m; cp "$f" /tmp/out/cfg$m/; done
-          done
-          du -sh /tmp/out; true
+          mkdir -p /tmp/out/umm
+          curl -sL "https://gamebanana.com/apiv11/Mod/726513?_csvProperties=_sName,_sVersion,_tsDateModified,_aFiles,_aArchivedFiles,_sText,_sLicense" -o /tmp/out/umm/api.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('/tmp/out/umm/api.json'))
+          print(d.get('_sName'), d.get('_sVersion'), d.get('_tsDateModified'))
+          for f in (d.get('_aFiles') or []) + (d.get('_aArchivedFiles') or []):
+              print(f.get('_idRow'), f.get('_sFile'), f.get('_nFilesize'), f.get('_sVersion'), f.get('_sDescription'), f.get('_sDownloadUrl'))
+          open('/tmp/umm_urls.txt', 'w').write('\n'.join(f['_sDownloadUrl'] + ' ' + f['_sFile'] for f in (d.get('_aFiles') or []) if 'ource' in f.get('_sFile', '') or 'ource' in (f.get('_sDescription') or '')))
+          PY
+          cat /tmp/umm_urls.txt
+          while read u n; do [ -n "$u" ] && curl -sL "$u" -o "/tmp/out/umm/$n" && ls -la "/tmp/out/umm/$n"; done < /tmp/umm_urls.txt
+          true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
         run: |
