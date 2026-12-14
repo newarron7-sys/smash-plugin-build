@@ -24,21 +24,16 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Ultimate Mod Menu (GameBanana 726513) - fichiers et sources
+      - name: Council of gort (GameBanana 570151, GGST)
         run: |
           set +e +o pipefail
-          mkdir -p /tmp/out/umm
-          curl -sL "https://gamebanana.com/apiv11/Mod/726513?_csvProperties=_sName,_sVersion,_tsDateModified,_aFiles,_aArchivedFiles,_sText,_sLicense" -o /tmp/out/umm/api.json
-          python3 - <<'PY'
-          import json
-          d = json.load(open('/tmp/out/umm/api.json'))
-          print(d.get('_sName'), d.get('_sVersion'), d.get('_tsDateModified'))
-          for f in (d.get('_aFiles') or []) + (d.get('_aArchivedFiles') or []):
-              print(f.get('_idRow'), f.get('_sFile'), f.get('_nFilesize'), f.get('_sVersion'), f.get('_sDescription'), f.get('_sDownloadUrl'))
-          open('/tmp/umm_urls.txt', 'w').write('\n'.join(f['_sDownloadUrl'] + ' ' + f['_sFile'] for f in (d.get('_aFiles') or []) if 'ource' in f.get('_sFile', '') or 'ource' in (f.get('_sDescription') or '')))
-          PY
-          cat /tmp/umm_urls.txt
-          while read u n; do [ -n "$u" ] && curl -sL "$u" -o "/tmp/out/umm/$n" && ls -la "/tmp/out/umm/$n"; done < /tmp/umm_urls.txt
+          mkdir -p /tmp/out/gort
+          for i in 678e839dda7c4 678e839d1c477 678e839b09e49 678e839dba7b4 678e839ca51b2; do curl -sL "https://images.gamebanana.com/img/ss/mods/$i.jpg" -o /tmp/out/gort/$i.jpg; done
+          curl -sL "https://gamebanana.com/apiv11/Mod/570151?_csvProperties=_sName,_sText" -o /tmp/out/gort/api.json
+          curl -sL "https://gamebanana.com/dl/1366605" -o /tmp/gort.rar; ls -la /tmp/gort.rar; file /tmp/gort.rar
+          mkdir -p /tmp/gx && cd /tmp/gx && (7z x -y /tmp/gort.rar >/dev/null || unrar x -o+ /tmp/gort.rar >/dev/null)
+          find /tmp/gx -type f -printf '%s\t%p\n' | sort -k2
+          cp /tmp/gort.rar /tmp/out/gort/
           true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
