@@ -24,24 +24,39 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Council of Three pour +R (GameBanana 582547)
+      - name: Liste des stages GGST (categorie 14173)
         run: |
           set +e +o pipefail
-          mkdir -p /tmp/out/c3
-          curl -sL "https://gamebanana.com/apiv11/Mod/582547?_csvProperties=_sName,_sText,_aFiles,_aPreviewMedia" -o /tmp/out/c3/api.json
-          python3 -c "
-          import json,re,html
-          d=json.load(open('/tmp/out/c3/api.json'))
-          print(d.get('_sName')); print(html.unescape(re.sub('<[^>]+>',' ',d.get('_sText','')))[:1500])
-          for f in d.get('_aFiles',[]): print(f['_idRow'],f['_sFile'],f['_nFilesize'],f.get('_sDescription'))
-          for m in d.get('_aPreviewMedia',{}).get('_aImages',[]): print('IMG',m['_sBaseUrl']+'/'+m['_sFile'])
-          open('/tmp/c3_urls.txt','w').write('\n'.join(f['_sDownloadUrl']+' '+f['_sFile'] for f in d.get('_aFiles',[])))
-          open('/tmp/c3_imgs.txt','w').write('\n'.join(m['_sBaseUrl']+'/'+m['_sFile'] for m in d.get('_aPreviewMedia',{}).get('_aImages',[])))
-          "
-          while read u; do curl -sL "$u" -o "/tmp/out/c3/$(basename $u)"; done < /tmp/c3_imgs.txt
-          while read u n; do curl -sL "$u" -o "/tmp/c3_$n"; mkdir -p /tmp/c3x; (cd /tmp/c3x && 7z x -y "/tmp/c3_$n" >/dev/null); done < /tmp/c3_urls.txt
-          find /tmp/c3x -type f -printf '%s\t%p\n' | sort -k2 | head -100
-          du -sh /tmp/c3x
+          mkdir -p /tmp/out/ggst
+          python3 - <<'PY'
+          import json, urllib.request, time
+          def get(u):
+              for i in range(4):
+                  try:
+                      return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read())
+                  except Exception as e:
+                      time.sleep(3)
+              return {}
+          out = []
+          for page in range(1, 20):
+              d = get('https://gamebanana.com/apiv11/Mod/Index?_nPerpage=50&_nPage=%d&_aFilters%%5BGeneric_Category%%5D=14173' % page)
+              recs = d.get('_aRecords', [])
+              if not recs: break
+              for r in recs:
+                  out.append(r)
+          print(len(out), 'mods')
+          rows = []
+          for r in out:
+              i = r['_idRow']
+              f = get('https://gamebanana.com/apiv11/Mod/%d?_csvProperties=_sName,_aFiles,_nLikeCount,_nViewCount,_tsDateAdded,_sDescription,_aCategory' % i)
+              files = [(x['_sFile'], x['_nFilesize'], x['_idRow']) for x in f.get('_aFiles', [])]
+              tot = sum(x[1] for x in files)
+              rows.append((i, f.get('_sName', r.get('_sName')), tot, f.get('_nLikeCount'), f.get('_nViewCount'), f.get('_tsDateAdded'), (f.get('_sDescription') or '')[:120], files))
+          rows.sort(key=lambda x: -x[2])
+          json.dump(rows, open('/tmp/out/ggst/liste.json', 'w'), indent=1)
+          for r in rows:
+              print('%7d | %-45s | %7.1f Mo | likes %s | vues %s | %s' % (r[0], (r[1] or '')[:45], r[2] / 1048576, r[3], r[4], r[6].replace('\n', ' ')))
+          PY
           true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
