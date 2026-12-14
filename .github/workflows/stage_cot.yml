@@ -24,16 +24,22 @@ jobs:
         run: |
           sudo apt-get install -y p7zip-full p7zip-rar >/dev/null 2>&1 || true
           mkdir -p /tmp/out/travail
-      - name: Council of gort (GameBanana 570151, GGST)
+      - name: Recherche Council of Three (GGST) porte sur Smash
         run: |
           set +e +o pipefail
-          mkdir -p /tmp/out/gort
-          for i in 678e839dda7c4 678e839d1c477 678e839b09e49 678e839dba7b4 678e839ca51b2; do curl -sL "https://images.gamebanana.com/img/ss/mods/$i.jpg" -o /tmp/out/gort/$i.jpg; done
-          curl -sL "https://gamebanana.com/apiv11/Mod/570151?_csvProperties=_sName,_sText" -o /tmp/out/gort/api.json
-          curl -sL "https://gamebanana.com/dl/1366605" -o /tmp/gort.rar; ls -la /tmp/gort.rar; file /tmp/gort.rar
-          mkdir -p /tmp/gx && cd /tmp/gx && (7z x -y /tmp/gort.rar >/dev/null || unrar x -o+ /tmp/gort.rar >/dev/null)
-          find /tmp/gx -type f -printf '%s\t%p\n' | sort -k2
-          cp /tmp/gort.rar /tmp/out/gort/
+          mkdir -p /tmp/out
+          for q in "council of three" "council three" "guilty gear strive stage" "ggst stage" "strive stage" "guilty gear stage" "council"; do
+            for g in "" "&_idGameRow=6498"; do
+              curl -sL "https://gamebanana.com/apiv11/Util/Search/Results?_sModelName=Mod&_sOrder=best_match${g}&_sSearchString=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$q")&_nPage=1&_nPerpage=50" -o /tmp/r.json
+              echo "=== $q ${g}"
+              python3 -c "
+          import json
+          d=json.load(open('/tmp/r.json'))
+          for r in d.get('_aRecords',[]):
+              print(r.get('_idRow'), '|', r.get('_aGame',{}).get('_sName'), '|', r.get('_aRootCategory',{}).get('_sName'), '|', r.get('_sName'))
+          "
+            done
+          done
           true
       - name: Chiffrer et publier (branche sortie_stage_cot)
         if: always()
